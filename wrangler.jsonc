@@ -13,16 +13,15 @@
     {
       "binding": "DB",
       "database_name": "himbo-mode",
-      // README "Setup" step 3: replace with the id printed by `wrangler d1 create himbo-mode`.
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "7a603b5e-461c-4adc-971c-b3a16477a4d6",
       "migrations_dir": "migrations"
     }
   ],
   // Production values. Local dev overrides them through .dev.vars (see .dev.vars.example).
-  // README "Setup" step 4: replace YOUR-SUBDOMAIN (or use your custom domain).
+  // Passkeys are bound to RP_ID: changing it later invalidates every existing passkey.
   "vars": {
     "RP_NAME": "Himbo-Mode",
-    "RP_ID": "himbo-mode.YOUR-SUBDOMAIN.workers.dev",
-    "ORIGINS": "https://himbo-mode.YOUR-SUBDOMAIN.workers.dev"
+    "RP_ID": "himbo-mode.fskerscher.workers.dev",
+    "ORIGINS": "https://himbo-mode.fskerscher.workers.dev"
   }
 }

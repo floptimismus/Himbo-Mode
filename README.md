@@ -13,7 +13,7 @@ Conventions and design rules for contributors are in [`CLAUDE.md`](CLAUDE.md).
 
 ## Local development
 
-Requirements: Node.js 22+ and npm. No Cloudflare account is needed for local development: wrangler simulates D1 on disk.
+Requirements: Node.js 22+ and npm. No Cloudflare login is needed for local development: wrangler simulates D1 on disk.
 
 ```bash
 npm install
@@ -53,59 +53,28 @@ Browsers allow WebAuthn on `http://localhost` without HTTPS, so sign-up works ou
 
 ## Setup
 
-Things you have to do once by hand. Nothing here needs secrets committed to the repo.
+Production runs at **https://himbo-mode.fskerscher.workers.dev**. Cloudflare builds and deploys the app itself from GitHub (Workers Builds). No API tokens or GitHub secrets are needed.
 
-1. **Cloudflare account.** Create one at https://dash.cloudflare.com (the free plan is enough). Note your **Account ID** (dashboard → Workers & Pages → right sidebar).
+Already done: the D1 database `himbo-mode` exists and its id plus the passkey settings (`RP_ID`, `ORIGINS`) are in `wrangler.jsonc`.
 
-2. **Log in with wrangler** on your machine:
+Remaining one-time steps in the Cloudflare dashboard:
 
-   ```bash
-   npx wrangler login
-   ```
+1. *Workers & Pages* → *Create* → *Import a repository* → select `floptimismus/Himbo-Mode`.
+2. **Project name:** `himbo-mode` (must match `name` in `wrangler.jsonc`).
+3. **Build command:** `npm run build`
+4. **Deploy command:** `npx wrangler d1 migrations apply DB --remote && npx wrangler deploy`
+5. **Non-production branch deploy command:** keep `npx wrangler versions upload`. Do **not** add migrations there, or every branch would change the production database.
+6. *Deploy*. If the first build fails, the build log in the dashboard says why.
 
-3. **Create the D1 database** and paste its id into `wrangler.jsonc` (`d1_databases[0].database_id`, replacing the zeros):
-
-   ```bash
-   npx wrangler d1 create himbo-mode
-   ```
-
-4. **Choose your domain and set the passkey variables** in `wrangler.jsonc` → `vars`. Passkeys are bound to `RP_ID`; **changing it later invalidates every existing passkey**, so decide before real users sign up.
-
-   - **workers.dev only:** find your subdomain under Workers & Pages → *Your subdomain*. Replace `YOUR-SUBDOMAIN` so that
-     `RP_ID` = `himbo-mode.YOUR-SUBDOMAIN.workers.dev` and
-     `ORIGINS` = `https://himbo-mode.YOUR-SUBDOMAIN.workers.dev`.
-   - **Custom domain (recommended):** add the domain to Cloudflare, then in `wrangler.jsonc` add
-     `"routes": [{ "pattern": "himbo.example.com", "custom_domain": true }]`,
-     and set `RP_ID` = `himbo.example.com`, `ORIGINS` = `https://himbo.example.com`.
-
-5. **Apply the database migrations** to Cloudflare:
-
-   ```bash
-   npm run db:migrate:remote
-   ```
-
-6. **First deploy** (from your machine, to check everything works):
-
-   ```bash
-   npm run deploy
-   ```
-
-7. **Create a Cloudflare API token** for GitHub Actions: dashboard → My Profile → API Tokens → *Create Token* → template **Edit Cloudflare Workers**, then add the permission **Account → D1 → Edit**. Restrict it to your account.
-
-8. **Add GitHub secrets** in the repo: Settings → Secrets and variables → Actions → *New repository secret*:
-   - `CLOUDFLARE_API_TOKEN` – the token from step 7
-   - `CLOUDFLARE_ACCOUNT_ID` – the id from step 1
-
-9. **Commit the edited `wrangler.jsonc`** (database id and vars are not secrets) and push to `main`. The deploy workflow runs from then on.
-
-10. **Optional – preview deployments for pull requests:** not set up in v1. Preview URLs (`<version>-himbo-mode.<subdomain>.workers.dev`) would share the production D1 database, so they are left out on purpose. A clean option for later is a second Worker environment with its own D1 database.
+**Passkeys are bound to `RP_ID`.** Switching to a custom domain later invalidates every existing passkey (users would sign in once with a recovery code and add a new passkey). To use a custom domain: add it under the Worker → *Settings* → *Domains & Routes*, then set `RP_ID` to the domain and `ORIGINS` to `https://<domain>` in `wrangler.jsonc`.
 
 ---
 
 ## Deploy flow
 
-- **Pull request / any branch except `main`** → `.github/workflows/ci.yml`: type-check, lint, unit tests, build, Playwright happy path.
-- **Push to `main`** → `.github/workflows/deploy.yml`: the same checks, then `wrangler d1 migrations apply DB --remote` and `wrangler deploy`. Without the GitHub secrets, the job skips the deploy with a warning instead of failing.
+- **Push to `main`** → Cloudflare Workers Builds runs `npm run build`, applies new D1 migrations and deploys.
+- **Other branches** → Cloudflare uploads a preview version (no migrations). Previews share the production database and their URL is not in `ORIGINS`, so sign-in there is expected to fail.
+- **Every push and pull request** → GitHub Actions (`.github/workflows/ci.yml`) runs type-check, lint, unit tests, build and the Playwright happy path.
 - **Migrations** are append-only: add a new numbered file in `migrations/`, never edit one that has been applied.
 
 ---
